@@ -11,7 +11,6 @@ final class TechStackViewCell: BaseView {
     public var techCheckBoxDidTap: ((CodeEntity?) -> Void)?
     public var isCheck: Bool = false {
         didSet {
-            techCheckBoxDidTap?(code)
             techCheckBox.isCheck = isCheck
         }
     }
@@ -45,7 +44,9 @@ final class TechStackViewCell: BaseView {
     override func configureView() {
         techCheckBox.rx.tap.asObservable()
             .bind { [weak self] in
-                self?.isCheck.toggle()
+                guard let self else { return }
+                self.isCheck.toggle()
+                self.techCheckBoxDidTap?(self.code)
             }
             .disposed(by: disposeBag)
     }

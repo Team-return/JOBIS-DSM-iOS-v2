@@ -125,8 +125,6 @@ extension RecruitmentReactor {
         case let .updateSortOption(option):
             let sortType = RecruitmentSortType(localizedString: option)
             return .concat([
-                .just(.setSortType(sortType)),
-                .just(.resetPageCount),
                 .just(.setLoading(true)),
                 fetchRecruitmentListUseCase.execute(
                     page: 1,
@@ -140,6 +138,8 @@ extension RecruitmentReactor {
                 .asObservable()
                 .flatMap { list -> Observable<Mutation> in
                     return .concat([
+                        .just(.setSortType(sortType)),
+                        .just(.resetPageCount),
                         .just(.setRecruitmentList(list)),
                         .just(.setLoading(false))
                     ])
@@ -175,14 +175,6 @@ extension RecruitmentReactor {
 
     private func fetchListMutations(filter: RecruitmentFilterEntity) -> Observable<Mutation> {
         return .concat([
-            .just(.setFilterOptions(
-                jobCode: filter.jobCode,
-                techCode: filter.techCode,
-                years: filter.years,
-                region: filter.region,
-                status: filter.status
-            )),
-            .just(.resetPageCount),
             .just(.setLoading(true)),
             fetchRecruitmentListUseCase.execute(
                 page: 1,
@@ -196,10 +188,19 @@ extension RecruitmentReactor {
             .asObservable()
             .flatMap { list -> Observable<Mutation> in
                 .concat([
+                    .just(.setFilterOptions(
+                        jobCode: filter.jobCode,
+                        techCode: filter.techCode,
+                        years: filter.years,
+                        region: filter.region,
+                        status: filter.status
+                    )),
+                    .just(.resetPageCount),
                     .just(.setRecruitmentList(list)),
                     .just(.setLoading(false))
                 ])
             }
+            .catch { _ in .just(.setLoading(false)) }
         ])
     }
 
