@@ -27,7 +27,8 @@ public final class BugReportReactor: BaseReactor, Stepper {
     public enum Action {
         case updateTitle(String)
         case updateContent(String)
-        case setImages([UploadFileModel])
+        case imageLoadingDidStart
+        case imageLoadingDidFinish([UploadFileModel])
         case removeImage(Int)
         case updateMajorType(String)
         case majorViewDidTap
@@ -44,6 +45,7 @@ public final class BugReportReactor: BaseReactor, Stepper {
         case setBugReportCompleted
         case setBugReportFailed
         case setLoading(Bool)
+        case setImageLoading(Bool)
     }
 
     public struct State {
@@ -54,6 +56,7 @@ public final class BugReportReactor: BaseReactor, Stepper {
         var isBugReportButtonEnabled: Bool = false
         var isBugReportCompleted: Bool = false
         var isLoading: Bool = false
+        var isImageLoading: Bool = false
         @Pulse var bugReportFailed: Void?
     }
 }
@@ -75,8 +78,15 @@ extension BugReportReactor {
                 .just(.setBugReportButtonIsEnabled(isEnabled))
             ])
 
-        case let .setImages(images):
-            return .just(.setImages(Array(images.prefix(Self.maxImageCount))))
+        case .imageLoadingDidStart:
+            return .just(.setImageLoading(true))
+
+        case let .imageLoadingDidFinish(images):
+            guard !images.isEmpty else { return .just(.setImageLoading(false)) }
+            return .concat([
+                .just(.setImages(Array(images.prefix(Self.maxImageCount)))),
+                .just(.setImageLoading(false))
+            ])
 
         case let .removeImage(index):
             return .just(.removeImage(index))
@@ -124,6 +134,9 @@ extension BugReportReactor {
 
         case let .setLoading(isLoading):
             newState.isLoading = isLoading
+
+        case let .setImageLoading(isImageLoading):
+            newState.isImageLoading = isImageLoading
         }
         return newState
     }
@@ -131,7 +144,7 @@ extension BugReportReactor {
 
 private extension BugReportReactor {
     func submitBugReport() -> Observable<Mutation> {
-        guard !currentState.isLoading else { return .empty() }
+        guard !currentState.isLoading, !currentState.isImageLoading else { return .empty() }
         let title = currentState.title
         let content = currentState.content
         let developmentArea = DevelopmentType(localizedString: currentState.majorType) ?? .all
