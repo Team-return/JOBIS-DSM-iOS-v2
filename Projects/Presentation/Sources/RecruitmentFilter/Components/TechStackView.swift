@@ -36,4 +36,13 @@ class TechStackView: UIStackView {
             self.addArrangedSubview(techStackViewCell)
         }
     }
+
+    func updateSelection(selectedCodes: [String]) {
+        arrangedSubviews
+            .compactMap { $0 as? TechStackViewCell }
+            .forEach { cell in
+                guard let code = cell.code else { return }
+                cell.isCheck = selectedCodes.contains("\(code.code)")
+            }
+    }
 }

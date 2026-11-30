@@ -247,6 +247,13 @@ public final class RecruitmentFilterViewController: BaseReactorViewController<Re
             }
             .disposed(by: disposeBag)
 
+        reactor.state.map { $0.techCode }
+            .distinctUntilChanged()
+            .bind { [weak self] techCode in
+                self?.techStackView.updateSelection(selectedCodes: techCode)
+            }
+            .disposed(by: disposeBag)
+
         reactor.state.map { $0.yearList }
             .bind(to: yearCollectionView.rx.items(
                 cellIdentifier: JobsCollectionViewCell.identifier,
