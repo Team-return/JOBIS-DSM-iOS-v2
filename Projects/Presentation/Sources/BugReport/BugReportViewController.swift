@@ -181,9 +181,28 @@ public final class BugReportViewController: BaseReactorViewController<BugReportR
     }
 
     public override func bindState() {
-        reactor.state.map { $0.isBugReportButtonEnabled }
+        let isImageLoading = reactor.state.map { $0.isImageLoading }
             .distinctUntilChanged()
-            .bind(to: bugReportButton.rx.isEnabled)
+
+        Observable.combineLatest(
+            reactor.state.map { $0.isBugReportButtonEnabled },
+            isImageLoading
+        )
+        .map { $0 && !$1 }
+        .distinctUntilChanged()
+        .bind(to: bugReportButton.rx.isEnabled)
+        .disposed(by: disposeBag)
+
+        isImageLoading
+            .bind(onNext: { [weak self] isImageLoading in
+                self?.bugImageCollectionView.isUserInteractionEnabled = !isImageLoading
+                self?.emptyImageButton.isEnabled = !isImageLoading
+                if isImageLoading {
+                    self?.loadingIndicator.startAnimating()
+                } else {
+                    self?.loadingIndicator.stopAnimating()
+                }
+            })
             .disposed(by: disposeBag)
 
         reactor.state.map { $0.isBugReportButtonEnabled }
@@ -301,6 +320,8 @@ extension BugReportViewController: PHPickerViewControllerDelegate {
         let lock = NSLock()
         let group = DispatchGroup()
 
+        reactor.action.onNext(.imageLoadingDidStart)
+
         for (index, result) in results.enumerated()
         where result.assetIdentifier.flatMap({ existingFiles[$0] }) == nil
             && result.itemProvider.canLoadObject(ofClass: UIImage.self) {
@@ -326,9 +347,10 @@ extension BugReportViewController: PHPickerViewControllerDelegate {
                 files.append(UploadFileModel(file: data, fileName: UUID().uuidString + ".jpg"))
                 identifiers.append(result.assetIdentifier)
             }
-            guard !files.isEmpty else { return }
-            self?.selectedAssetIdentifiers = identifiers
-            self?.reactor.action.onNext(.setImages(files))
+            if !files.isEmpty {
+                self?.selectedAssetIdentifiers = identifiers
+            }
+            self?.reactor.action.onNext(.imageLoadingDidFinish(files))
         }
     }
 }
